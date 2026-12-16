@@ -335,7 +335,7 @@ textarea{resize:vertical;min-height:110px}
           <button class="btn" id="csvExport">CSVで書き出す（Excelで開けます）</button>
           <label class="btn" style="flex-direction:row;color:var(--ink);font-size:15px">CSVを読み込む<input type="file" id="csvImport" accept=".csv,text/csv" hidden></label>
         </div>
-        <p class="hint" style="margin:8px 0 0">読み込むと、同じ曲名の曲は上書き、新しい曲は追加されます（消える曲はありません）。列は「曲名・尺・音源・出し方・終わり・備考・照明」。音源などは「被せ／オケ／生歌」「合図で出す／すぐ出す／暗転明けに出す」「最後まで／フェードアウト（FO）／カットアウト（CO）」で書いてください。</p>
+        <p class="hint" style="margin:8px 0 0">読み込むと、同じ曲名の曲は上書き、新しい曲は追加されます（消える曲はありません）。列は「曲名・尺・音源・出し方・終わり・備考・照明」。音源などは「被せ／オケ／生歌」「合図で出す／すぐ出す／暗転明けに出す／音先／タイトルコール」「最後まで／フェードアウト（FO）／カットアウト（CO）」で書いてください。</p>
       </div>
       <div class="tbl-scroll">
         <table class="songtbl">
@@ -436,7 +436,7 @@ textarea{resize:vertical;min-height:110px}
 const KEY='pa-sheet-maker-v1';
 const OPT={
   source:['被せ','オケ','生歌'],
-  start:['合図で出す','すぐ出す','暗転明けに出す'],
+  start:['合図で出す','すぐ出す','暗転明けに出す','音先','タイトルコール'],
   end:['最後まで','フェードアウト','カットアウト']
 };
 const $=s=>document.querySelector(s);
@@ -672,7 +672,7 @@ function sheetHTML(lv){
   const hasLight=S.list.some(it=>it.type==='song'&&song(it.songId)&&lightOf(it));
   const trCol=!!S.trCol;
   const span=hasLight?7:6;
-  const W={'合図で出す':'合図で|出す','すぐ出す':'すぐ|出す','暗転明けに出す':'暗転明けに|出す','最後まで':'最後|まで','フェードアウト':'フェード|アウト','カットアウト':'カット|アウト'};
+  const W={'合図で出す':'合図で|出す','すぐ出す':'すぐ|出す','暗転明けに出す':'暗転明けに|出す','タイトルコール':'タイトル|コール','最後まで':'最後|まで','フェードアウト':'フェード|アウト','カットアウト':'カット|アウト'};
   const wb=v=>String(v).split('|').map(esc).join('<wbr>');
   const items=[];   // {kind:'se'|'mc'|'song', ...}
   if(sh.seIn)items.push({kind:'se',label:'登場SE',title:sh.seIn,tr:trOf('seIn',sh.seInTr)});
@@ -681,7 +681,7 @@ function sheetHTML(lv){
     const s=song(it.songId);if(!s)return;n++;
     const st=it.start||s.start,en=it.end||s.end;
     items.push({kind:'song',no:`M${n}`,tr:trOf(it.id,it.tr),title:s.title,len:s.len,source:s.source,start:W[st]||st,end:W[en]||en,
-      em1:st==='すぐ出す',em2:en!=='最後まで',light:lightOf(it),note:[s.note,it.note].filter(Boolean)});
+      em1:st==='すぐ出す'||st==='音先',em2:en!=='最後まで',light:lightOf(it),note:[s.note,it.note].filter(Boolean)});
   });
   if(sh.seOut)items.push({kind:'se',label:'退場SE',title:sh.seOut,tr:trOf('seOut',sh.seOutTr)});
   const songRows=items.filter(x=>x.kind==='song');
@@ -707,7 +707,7 @@ function sheetHTML(lv){
   <table class="sh-list"><colgroup>${layoutCols(songRows,hasLight,lv,trCol,items.map(x=>x.tr||''))}</colgroup>
   <thead><tr><th>No</th>${trCol?'<th>Tr</th>':''}<th>曲名</th><th>尺</th><th>音源</th><th>出し方</th><th>終わり</th>${hasLight?'<th>照明</th>':''}<th>備考</th></tr></thead><tbody>${rows}</tbody></table>
   ${c.count?`<div class="sh-foot"><span>全${c.count}曲</span><span>曲の合計 ${fmt(c.songSec)}</span><span>MC込みの目安 ${fmt(c.songSec+c.mcSec)}</span>${c.limit?`<span class="${c.over?'over':''}">持ち時間 ${c.limit}分</span>`:''}</div>`:''}
-  <div class="sh-legend">出し方：合図で出す＝メンバーの合図で再生／すぐ出す＝前の曲が終わったらすぐ再生（曲つなぎ）／暗転明けに出す＝暗転のあと再生。　網かけ＝特に注意してほしい箇所</div>`;
+  <div class="sh-legend">出し方：合図で出す＝メンバーの合図で再生／すぐ出す＝前の曲が終わったらすぐ再生（曲つなぎ）／暗転明けに出す＝暗転のあと再生／音先＝メンバーより先に音を出す（音が鳴ってから登場・動き出し）／タイトルコール＝メンバーが曲名を言ったら再生。　網かけ＝特に注意してほしい箇所</div>`;
 }
 function renderSheet(){
   const ms=$('#sheetMeasure'),mm=96/25.4;let lv=0,html;
@@ -848,7 +848,7 @@ const CSV_HEAD=['曲名','尺','音源','出し方','終わり','備考','照明
 const CSV_KEY={'曲名':'title','タイトル':'title','尺':'len','長さ':'len','時間':'len','音源':'source','出し方':'start','始まり':'start','終わり':'end','終わり方':'end','備考':'note','PAへの備考':'note','メモ':'note','照明':'light','照明の指示':'light','ライト':'light'};
 const ALIAS={
   source:[[/被せ|かぶせ|カブセ/,'被せ'],[/オケ|カラオケ|おけ/,'オケ'],[/生/,'生歌']],
-  start:[[/すぐ|つなぎ|繋ぎ|続けて/,'すぐ出す'],[/暗転/,'暗転明けに出す'],[/合図|きっかけ/,'合図で出す']],
+  start:[[/音先|音から/,'音先'],[/タイトル|曲振り|曲フリ/,'タイトルコール'],[/すぐ|つなぎ|繋ぎ|続けて/,'すぐ出す'],[/暗転/,'暗転明けに出す'],[/合図|きっかけ/,'合図で出す']],
   end:[[/^\s*FO\s*$|フェード/i,'フェードアウト'],[/^\s*CO\s*$|カット/i,'カットアウト'],[/最後|そのまま|フル/,'最後まで']]
 };
 function normOpt(k,v){v=String(v||'').trim();if(!v)return OPT[k][0];if(OPT[k].includes(v))return v;for(const[re,o]of ALIAS[k])if(re.test(v))return o;return OPT[k][0]}
